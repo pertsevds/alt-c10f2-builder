@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-"$TARGE
     && apt-get update \
     && apt-get dist-upgrade -y \
     && apt-get install -y \
-        ca-certificates curl git gear hasher hasher-priv \
+        ca-certificates curl git gear hasher hasher-priv gear-uupdate \
         python3 sudo wget procps make pkg-config rpm-build \
         tar unzip xz gzip bzip2 findutils shadow-utils \
     && useradd -m builder && hasher-useradd builder \
