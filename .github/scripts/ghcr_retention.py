@@ -15,7 +15,6 @@ import urllib.request
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 REQUIRED_TAGS = {"latest", "latest-amd64", "latest-arm64"}
-PACKAGE = "alt-c10f2-build"
 
 
 def api_request(token, path, method="GET"):
@@ -28,20 +27,25 @@ def api_request(token, path, method="GET"):
         },
         method=method,
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        if method == "DELETE":
-            if response.status != 204:
-                raise RuntimeError(f"Unexpected delete status: {response.status}")
-            return None
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            if method == "DELETE":
+                if response.status != 204:
+                    raise RuntimeError(f"Unexpected delete status: {response.status}")
+                return None
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"{method} {path} returned HTTP {error.code}: {error.reason}") from error
 
 
-def package_path(token, owner):
-    owner_info = api_request(token, "/users/" + urllib.parse.quote(owner, safe=""))
+def package_path(token, owner, package):
+    owner = urllib.parse.quote(owner, safe="")
+    package = urllib.parse.quote(package, safe="")
+    owner_info = api_request(token, f"/users/{owner}")
     if owner_info["type"] == "Organization":
-        return "/orgs/" + urllib.parse.quote(owner, safe="") + "/packages/container/" + PACKAGE
+        return f"/orgs/{owner}/packages/container/{package}"
     if owner_info["type"] == "User":
-        return "/users/" + urllib.parse.quote(owner, safe="") + "/packages/container/" + PACKAGE
+        return f"/users/{owner}/packages/container/{package}"
     raise RuntimeError("Unknown GitHub package owner type")
 
 
@@ -138,8 +142,9 @@ def main():
     args = parser.parse_args()
     token = os.environ["GITHUB_TOKEN"]
     owner = os.environ["IMAGE_USER"]
-    image = f"ghcr.io/{owner}/{PACKAGE}"
-    path = package_path(token, owner)
+    package = os.environ["IMAGE_NAME"]
+    image = f"ghcr.io/{owner}/{package}"
+    path = package_path(token, owner, package)
     versions = list_versions(token, path)
     candidates, tags = select_candidates(versions, image, docker_manifest)
     print(f"Protected {len(tags)} tags; found {len(candidates)} unreferenced versions")
