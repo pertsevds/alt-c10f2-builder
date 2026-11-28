@@ -8,7 +8,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "12 1 * * 0"
+    - cron: "12 3 * * 0"
 
 concurrency:
   group: image-release-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
